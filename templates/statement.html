@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Releve du compte {{ account.id }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Releve du compte {{ account.id }}</h1>
+  <p><strong>Solde :</strong> {{ "%.2f"|format(account.balance) }} {{ account.currency }}</p>
+  <form method="get">
+    <label>Du <input type="date" name="start" value="{{ start or '' }}"></label>
+    <label>Au <input type="date" name="end" value="{{ end or '' }}"></label>
+    <button type="submit">Filtrer</button>
+  </form>
+  <p><a href="/accounts/{{ account.id }}/transactions/export?start={{ start or '' }}&end={{ end or '' }}">Exporter en CSV</a></p>
+  <table>
+    <thead><tr><th>Date</th><th>Type</th><th>Montant</th><th>Devise</th><th>Source</th><th>Destination</th></tr></thead>
+    <tbody>
+    {% for transaction in transactions %}
+      <tr>
+        <td>{{ transaction.created_at }}</td>
+        <td>{{ transaction.transaction_type }}</td>
+        <td>{{ transaction.amount }}</td>
+        <td>{{ transaction.currency }}</td>
+        <td>{{ transaction.source_account_id or '-' }}</td>
+        <td>{{ transaction.destination_account_id or '-' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>
