@@ -1,0 +1,3 @@
+id,type,montant,devise,source,destination,taux,date
+6,retrait,100000.0,EUR,3,,,2026-12-16 00:10:02
+5,depot,22000000.0,EUR,,3,,2026-12-16 00:04:11
