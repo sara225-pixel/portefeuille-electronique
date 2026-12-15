@@ -52,30 +52,10 @@ class LoginInput(BaseModel):
 
 
 class AccountInput(BaseModel):
-    account_type: str = Field(
-        pattern="^(courant|epargne)$",
-        title="Type de compte",
-        description="Type du compte : « courant » ou « epargne ».",
-    )
-    currency: str = Field(
-        default="EUR",
-        min_length=3,
-        max_length=3,
-        title="Devise",
-        description="Devise du compte, par exemple « EUR ».",
-    )
-    overdraft_limit: float = Field(
-        default= 1200.0,
-        ge= 1200.0,
-        title="Limite de découvert",
-        description="Montant maximal du découvert autorisé.",
-    )
-    interest_rate: float = Field(
-        default=0.02,
-        ge=0,
-        title="Taux d'intérêt",
-        description="Taux d'intérêt annuel, par exemple 0.02 pour 2 %.",
-    )
+    account_type: str = Field(pattern="^(courant|epargne)$")
+    currency: str = Field(default="EUR", min_length=3, max_length=3)
+    overdraft_limit: float = Field(default=0, ge=0)
+    interest_rate: float = Field(default=0.02, ge=0)
 
 
 class AmountInput(BaseModel):
