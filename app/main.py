@@ -4,8 +4,9 @@ import secrets
 from io import StringIO
 from typing import Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Security
 from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
@@ -32,6 +33,11 @@ logger = logging.getLogger("portefeuille")
 
 app = FastAPI(title="Portefeuille electronique")
 templates = Jinja2Templates(directory="templates")
+bearer_auth = HTTPBearer(
+    scheme_name="Jeton d'accès",
+    description="Collez ici le jeton reçu après la connexion, sans écrire « Bearer ».",
+    auto_error=False,
+)
 
 
 class RegisterInput(BaseModel):
@@ -46,10 +52,30 @@ class LoginInput(BaseModel):
 
 
 class AccountInput(BaseModel):
-    account_type: str = Field(pattern="^(courant|epargne)$")
-    currency: str = Field(default="EUR", min_length=3, max_length=3)
-    overdraft_limit: float = Field(default=0, ge=0)
-    interest_rate: float = Field(default=0.02, ge=0)
+    account_type: str = Field(
+        pattern="^(courant|epargne)$",
+        title="Type de compte",
+        description="Type du compte : « courant » ou « epargne ».",
+    )
+    currency: str = Field(
+        default="EUR",
+        min_length=3,
+        max_length=3,
+        title="Devise",
+        description="Devise du compte, par exemple « EUR ».",
+    )
+    overdraft_limit: float = Field(
+        default= 1200.0,
+        ge= 1200.0,
+        title="Limite de découvert",
+        description="Montant maximal du découvert autorisé.",
+    )
+    interest_rate: float = Field(
+        default=0.02,
+        ge=0,
+        title="Taux d'intérêt",
+        description="Taux d'intérêt annuel, par exemple 0.02 pour 2 %.",
+    )
 
 
 class AmountInput(BaseModel):
@@ -69,10 +95,12 @@ def startup() -> None:
     init_db()
 
 
-def get_current_client(authorization: Optional[str] = Header(default=None)) -> int:
-    if not authorization or not authorization.startswith("Bearer "):
+def get_current_client(
+    credentials: Optional[HTTPAuthorizationCredentials] = Security(bearer_auth),
+) -> int:
+    if credentials is None:
         raise HTTPException(status_code=401, detail="Authentification requise.")
-    token = authorization.removeprefix("Bearer ").strip()
+    token = credentials.credentials
     with get_connection() as connection:
         row = connection.execute(
             "SELECT client_id FROM sessions WHERE token = ?", (token,)
@@ -90,6 +118,17 @@ def get_owned_account(account_id: int, client_id: int) -> dict:
         ).fetchone()
     if account is None:
         raise HTTPException(status_code=404, detail="Compte introuvable.")
+    return dict(account)
+
+
+def get_account(account_id: int) -> dict:
+    with get_connection() as connection:
+        account = connection.execute(
+            "SELECT * FROM accounts WHERE id = ?",
+            (account_id,),
+        ).fetchone()
+    if account is None:
+        raise HTTPException(status_code=404, detail="Compte destinataire introuvable.")
     return dict(account)
 
 
@@ -215,7 +254,7 @@ def transfer(
     client_id: int = Depends(get_current_client),
 ):
     source = get_owned_account(source_id, client_id)
-    destination = get_owned_account(payload.destination_account_id, client_id)
+    destination = get_account(payload.destination_account_id)
 
     try:
         source_account = (
