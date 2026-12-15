@@ -84,6 +84,51 @@ def test_transfer_between_accounts(client, auth_headers):
     assert result.json()["converted_amount"] == 125
 
 
+def test_transfer_to_account_owned_by_another_client(client, auth_headers):
+    source = client.post(
+        "/accounts",
+        headers=auth_headers,
+        json={"account_type": "courant", "currency": "EUR"},
+    ).json()["id"]
+    client.post(
+        "/accounts/{source}/deposit".format(source=source),
+        headers=auth_headers,
+        json={"amount": 500},
+    )
+
+    client.post(
+        "/register",
+        json={"name": "Bob", "identifier": "bob", "password": "secret123"},
+    )
+    login = client.post(
+        "/login",
+        json={"identifier": "bob", "password": "secret123"},
+    )
+    destination_headers = {
+        "Authorization": f"Bearer {login.json()['access_token']}"
+    }
+    destination = client.post(
+        "/accounts",
+        headers=destination_headers,
+        json={"account_type": "courant", "currency": "EUR"},
+    ).json()["id"]
+
+    result = client.post(
+        f"/accounts/{source}/transfer",
+        headers=auth_headers,
+        json={"destination_account_id": destination, "amount": 125},
+    )
+
+    assert result.status_code == 200
+    assert result.json()["converted_amount"] == 125
+    assert client.get(
+        f"/accounts/{source}/balance", headers=auth_headers
+    ).json()["balance"] == 375
+    assert client.get(
+        f"/accounts/{destination}/balance", headers=destination_headers
+    ).json()["balance"] == 125
+
+
 def test_filtered_statement_export(client, auth_headers):
     account = client.post(
         "/accounts",
